@@ -89,3 +89,5 @@ tests/
 - Video in, report out: ffmpeg frame sampling → detections → species counts per minute → CSV
 - Small web app (Next.js + FastAPI) to upload a clip and view the report
 - Try Qwen3-VL-8B, or LoRA-fine-tune Qwen3-VL-2B on the 100 human frames, and compare pseudo-label quality
+
+![alt text](<Pasted Graphic 1.png>)

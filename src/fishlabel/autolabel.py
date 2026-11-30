@@ -39,11 +39,17 @@ class QwenLabeler:
         import torch
         from transformers import AutoModelForImageTextToText, AutoProcessor
 
+        if not torch.cuda.is_available():
+            raise RuntimeError(
+                "No GPU found. Qwen3-VL on CPU takes many minutes per image. "
+                "In Colab: Runtime -> Change runtime type -> T4 GPU, then rerun the notebook from the top."
+            )
         torch_dtype = {"auto": "auto", "float16": torch.float16, "bfloat16": torch.bfloat16}[dtype]
         self.model = AutoModelForImageTextToText.from_pretrained(model_id, dtype=torch_dtype, device_map="auto")
         self.processor = AutoProcessor.from_pretrained(model_id)
         self.max_side = max_side
         self._torch = torch
+        print(f"Loaded {model_id} on {self.model.device} ({self.model.dtype})", flush=True)
 
     def __call__(self, image_path: Path, prompt: str, max_new_tokens: int = 1024) -> str:
         from PIL import Image
@@ -82,6 +88,7 @@ def autolabel(
             if resume and label_file.exists():
                 stats["skipped"] += 1
                 continue
+            t_img = time.time()
             text = labeler(img, prompt)
             boxes, unknown = qwen_to_boxes(parse_qwen_output(text), class_to_id)
             write_yolo_labels(label_file, boxes)
@@ -90,8 +97,6 @@ def autolabel(
             stats["boxes"] += len(boxes)
             for u in unknown:
                 stats["unknown_labels"][u] = stats["unknown_labels"].get(u, 0) + 1
-            if i % 25 == 0:
-                rate = (time.time() - t0) / max(stats["images"], 1)
-                print(f"{i}/{len(images)} images, {rate:.1f}s/image")
+            print(f"{i}/{len(images)} {img.name}: {len(boxes)} boxes, {time.time() - t_img:.1f}s", flush=True)
     stats["seconds"] = round(time.time() - t0, 1)
     return stats
