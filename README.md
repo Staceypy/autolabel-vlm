@@ -7,28 +7,31 @@ Marine researchers have hours of underwater video and very little time to label 
 1. **Zero-shot pseudo-labels** with [Qwen3-VL-4B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct) (grounding prompt → JSON boxes)
 2. **Measure** those labels against human ground truth, per species
 3. **Fine-tune YOLO11n** (Ultralytics) on four training sets and compare
-4. **Active-learning queue**: rank frames where Qwen and YOLO disagree, so a human reviews the hard cases first
 
 ## Results
 
-> Fill in after running `notebooks/colab_experiment.ipynb`.
+**Qwen3-VL-4B zero-shot labels vs. ground truth (500 pool frames, IoU 0.5)**
 
-**Qwen3-VL zero-shot labels vs. ground truth (500 frames, IoU 0.5)**
+| class | GT objects | TP | FP | FN | precision | recall | F1 |
+|---|---|---|---|---|---|---|---|
+| crab | 405 | 0 | 10 | 405 | 0.00 | 0.00 | 0.00 |
+| small_fish | 400 | 88 | 88 | 312 | 0.50 | 0.22 | 0.31 |
+| starfish | 285 | 35 | 4 | 250 | 0.90 | 0.12 | 0.22 |
+| fish | 116 | 39 | 67 | 77 | 0.37 | 0.34 | 0.35 |
+| shrimp | 27 | 0 | 1 | 27 | 0.00 | 0.00 | 0.00 |
+| jellyfish | 19 | 0 | 17 | 19 | 0.00 | 0.00 | 0.00 |
+| **all** | **1,252** | **162** | **187** | **1,090** | **0.46** | **0.13** | **0.20** |
 
-| class | precision | recall | F1 |
-|---|---|---|---|
-| … | | | |
+**YOLO11n on the Brackish test split** (50 epochs, seed 0)
 
-**YOLO11n on the Brackish test split**
+| training set | images | labels | mAP50 | mAP50-95 | precision | recall |
+|---|---|---|---|---|---|---|
+| A_human | 100 | human | 0.465 | 0.258 | 0.635 | 0.427 |
+| B_qwen | 500 | Qwen only | 0.194 | 0.109 | 0.428 | 0.184 |
+| C_human_plus_qwen | 600 | 100 human + 500 Qwen | 0.432 | 0.255 | 0.541 | 0.390 |
+| D_oracle | 600 | all human (upper bound) | 0.812 | 0.524 | 0.896 | 0.734 |
 
-| training set | images | labels | mAP50 | mAP50-95 |
-|---|---|---|---|---|
-| A_human | 100 | human | | |
-| B_qwen | 500 | Qwen only | | |
-| C_human_plus_qwen | 600 | 100 human + 500 Qwen | | |
-| D_oracle | 600 | all human (upper bound) | | |
-
-**What I learned:** (2–4 sentences: where Qwen fails, e.g. murky frames, fish vs. small_fish, and whether C closes the gap to D.)
+**Conclusion:** Zero-shot Qwen3-VL-4B pseudo-labels did not help. Qwen found only 13% of the 1,252 annotated animals and none of the 405 crabs, the largest class. Its precision is moderate (0.46), but low recall means most animals in the pseudo-labelled frames are treated as background during training. As a result, YOLO trained on Qwen labels alone (B) reaches only 0.194 mAP50, and adding them to the 100 human frames (C, 0.432) is slightly below human labels alone (A, 0.465). The oracle (D, 0.812) shows that more correctly labelled frames help a lot, so the 0.35 mAP50 gap is a label-quality problem that these pseudo-labels do not close. 
 
 ## Dataset
 
@@ -61,14 +64,6 @@ fishlabel train     --epochs 50
 fishlabel review    --yolo runs/pred_C/labels
 ```
 
-## Tests
-
-```bash
-pip install -e ".[dev]" && pytest
-```
-
-The tests cover parsing, conversion, matching, the review queue and the whole pipeline. They run on a tiny generated dataset with a fake labeller, so no GPU or model download is needed.
-
 ## Layout
 
 ```
@@ -83,11 +78,3 @@ src/fishlabel/
 notebooks/colab_experiment.ipynb
 tests/
 ```
-
-## Next steps
-
-- Video in, report out: ffmpeg frame sampling → detections → species counts per minute → CSV
-- Small web app (Next.js + FastAPI) to upload a clip and view the report
-- Try Qwen3-VL-8B, or LoRA-fine-tune Qwen3-VL-2B on the 100 human frames, and compare pseudo-label quality
-
-![alt text](<Pasted Graphic 1.png>)

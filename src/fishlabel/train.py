@@ -17,6 +17,8 @@ def train_variants(
 ) -> list[dict]:
     from ultralytics import YOLO
 
+    # Ultralytics nests a relative `project` under runs/detect/, so pass an absolute path.
+    out_dir = out_dir.resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     rows = []
     for variant, data_yaml in yamls.items():
